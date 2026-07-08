@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deepsearch-tui"
+version = "0.1.0"
+description = "深度检索对话终端应用 - 基于 LangGraph + Textual TUI"
+requires-python = ">=3.11"
+dependencies = [
+    # LangGraph + LangChain（复用 family-agent 版本约束）
+    "langgraph>=1.2",
+    "langgraph-cli>=0.4.30",
+    "langchain>=1.3",
+    "langchain-openai>=1.2",
+    "deepagents>=0.6",
+    # 配置 + 日志
+    "pydantic>=2.13",
+    "pydantic-settings>=2.14",
+    "structlog>=25.4",
+    "httpx>=0.28",
+    "python-dotenv>=1.2",
+    # RAG 引擎
+    "chromadb>=0.6",
+    # TUI 框架
+    "textual>=0.86",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.1",
+    "pytest-asyncio>=1.4",
+    "pytest-httpx>=0.36",
+]
+local-embedding = [
+    "sentence-transformers>=4.0",
+]
+
+[project.scripts]
+deepsearch-tui = "deepsearch.cli.tui:main"
+deepsearch-langc = "deepsearch.cli.lang_dev:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["deepsearch*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

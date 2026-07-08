@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "deepsearch_main": "./src/deepsearch/graphs/main/entry.py:graph"
+  },
+  "env": ".env"
+}

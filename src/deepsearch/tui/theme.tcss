@@ -1,0 +1,96 @@
+/* DeepSearch TUI 主题 — One Dark 配色 */
+
+Screen {
+    layout: vertical;
+    background: $background;
+    color: $text;
+}
+
+/* === 主区域：水平分栏 === */
+#main-area {
+    layout: horizontal;
+    height: 1fr;
+    gap: 1;
+    padding: 0 1;
+}
+
+/* === 对话区 === */
+#conversation-panel {
+    width: 2fr;
+    border: round $primary;
+    padding: 0 1;
+    background: $surface;
+}
+
+#conversation-panel:focus {
+    border: round $accent;
+}
+
+#conversation {
+    height: 1fr;
+    background: transparent;
+    padding: 0;
+}
+
+/* === 侧边面板 === */
+#side-panel {
+    width: 1fr;
+    border: round $secondary;
+    padding: 0;
+    background: $panel;
+}
+
+.side-tabs {
+    height: 1fr;
+}
+
+/* 侧边面板 Tab 内容 */
+#thinking-log,
+#source-log {
+    height: 1fr;
+    background: transparent;
+    padding: 0 1;
+}
+
+/* === 输入区 === */
+#input-area {
+    height: auto;
+    min-height: 3;
+    max-height: 10;
+    dock: bottom;
+    border: round $primary;
+    padding: 0 1;
+    background: $surface;
+}
+
+#input-area:focus {
+    border: round $accent;
+}
+
+/* === 状态栏 === */
+#status-bar {
+    height: 1;
+    dock: bottom;
+    background: $panel;
+    color: $text-muted;
+    padding: 0 1;
+}
+
+/* === Header === */
+Header {
+    background: $panel;
+}
+
+/* === Footer === */
+Footer {
+    background: $panel;
+}
+
+/* === 滚动条 === */
+RichLog > .scrollbar {
+    background: $panel;
+}
+
+RichLog > .scrollbar > .thumb {
+    background: $primary;
+}
