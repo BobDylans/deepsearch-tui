@@ -194,8 +194,8 @@ class ThinkingPanel(RichLog):
         final_result = trace.get("final_result")
         if final_result:
             self.write("")
-            self.write(Text("📋 最终结果:", style="bold green"))
-            self.write(final_result)
+            kind = final_result.get("result_kind", "general_answer") if isinstance(final_result, dict) else str(final_result)
+            self.write(Text(f"📋 结果类型: {kind}", style="bold green"))
 
     def clear_trace(self) -> None:
         """清空思维轨迹。"""

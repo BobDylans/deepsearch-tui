@@ -130,6 +130,20 @@ class ThinkingMiddleware(AgentMiddleware):
         tool_calls = list(ai_msg.tool_calls) if ai_msg and getattr(ai_msg, "tool_calls", None) else []
 
         if not tool_calls:
+            # 先经过 SYNTHESIZING 阶段（从检索/分析进入综合）
+            if self._current_phase in (ThinkingPhaseId.RETRIEVING.value, ThinkingPhaseId.ANALYZING.value):
+                self._current_phase = ThinkingPhaseId.SYNTHESIZING.value
+                self._emit(
+                    "thinking.phase_started",
+                    payload={
+                        "phase_id": ThinkingPhaseId.SYNTHESIZING.value,
+                        "status": ThinkingStepStatus.ACTIVE.value,
+                        "agent_name": self._agent_name,
+                        "source": "middleware",
+                    },
+                    runtime=getattr(request, "runtime", None),
+                )
+            # 然后进入 RESPONDING
             self._current_phase = ThinkingPhaseId.RESPONDING.value
             self._emit(
                 "thinking.phase_started",
@@ -184,7 +198,19 @@ class ThinkingMiddleware(AgentMiddleware):
 
         result = await handler(request)
 
+        # 推进到 ANALYZING 阶段
         self._current_phase = ThinkingPhaseId.ANALYZING.value
+        self._emit(
+            "thinking.phase_started",
+            payload={
+                "phase_id": ThinkingPhaseId.ANALYZING.value,
+                "status": ThinkingStepStatus.ACTIVE.value,
+                "agent_name": self._agent_name,
+                "source": "middleware",
+            },
+            runtime=runtime,
+        )
+
         self._emit(
             "thinking.entry_added",
             payload={
