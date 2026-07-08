@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from langchain_core.tools import tool
+from langgraph.config import get_stream_writer
 from pydantic import BaseModel, Field
 from structlog.stdlib import get_logger
 
@@ -85,6 +86,47 @@ def _get_retrieval_service():
     return RetrievalService()
 
 
+def _emit_retrieval_result(
+    query: str,
+    tool_name: str,
+    results: list[dict[str, Any]],
+) -> None:
+    """发送 retrieval_result custom 事件到 SSE 流。
+
+    TUI SourcePanel 消费此事件展示检索结果表格。
+    fail-open：无 writer 时不抛错。
+    """
+    try:
+        writer = get_stream_writer()
+    except Exception:
+        return
+
+    if writer is None:
+        return
+
+    # 检查是否是 no-op writer
+    if (
+        getattr(writer, "__name__", "") == "_no_op_stream_writer"
+        and getattr(writer, "__module__", "").startswith("langgraph.")
+    ):
+        return
+
+    event = {
+        "type": "custom",
+        "name": "retrieval_result",
+        "data": {
+            "query": query,
+            "tool": tool_name,
+            "results": results,
+            "total": len(results),
+        },
+    }
+    try:
+        writer(event)
+    except Exception:
+        pass  # fail-open
+
+
 @tool(args_schema=VectorSearchInput)
 async def vector_search(
     query: str,
@@ -106,6 +148,9 @@ async def vector_search(
 
     collections = [collection] if collection else None
     results = await service.search(query, collections=collections, top_k=top_k)
+
+    # 发送 retrieval_result custom 事件（TUI SourcePanel 消费）
+    _emit_retrieval_result(query, "vector_search", results)
 
     if not results:
         return "未找到相关文档。可以尝试更换关键词或扩大 top_k。"
@@ -166,6 +211,13 @@ async def fulltext_search(
     # 截断过长的输出
     if len(output) > 3000:
         output = output[:3000] + "\n\n... (结果已截断，共更多匹配)"
+
+    # 发送 retrieval_result custom 事件
+    _emit_retrieval_result(
+        query,
+        "fulltext_search",
+        [{"source": "fulltext", "score": 0.0, "content": output[:500], "collection": directory}],
+    )
 
     return output
 
