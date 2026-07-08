@@ -20,6 +20,7 @@ from structlog.stdlib import get_logger
 from deepsearch.agents.main import build_conversation_agent
 from deepsearch.config import AppSettings, load_settings
 from deepsearch.runtime.stream_writer import set_root_stream_writer, reset_root_stream_writer
+from deepsearch.graphs.main.nodes.context_loader import context_loader_node
 from deepsearch.utils.state import DeepSearchState, DeepSearchStateSchema
 
 logger = get_logger(__name__)
@@ -101,9 +102,11 @@ def build_deepsearch_graph(settings: AppSettings | None = None):
 
     builder = StateGraph(DeepSearchStateSchema)
 
+    builder.add_node("context_loader", context_loader_node)  # type: ignore[call-arg]
     builder.add_node("main", main_node)  # type: ignore[call-arg]
 
-    builder.add_edge(START, "main")
+    builder.add_edge(START, "context_loader")
+    builder.add_edge("context_loader", "main")
     builder.add_edge("main", END)
 
     return builder.compile()
