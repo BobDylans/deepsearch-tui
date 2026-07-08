@@ -137,6 +137,23 @@ class AgentRuntimeSettings(BaseSettings):
     log_system_prompt_debug: bool = False
 
 
+class MemorySettings(BaseSettings):
+    """对话记忆管理配置。
+
+    滑动窗口策略：最近 window_size 条消息直接保留，
+    更早的消息用 LLM 摘要压缩。
+    """
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    # 最近 N 条消息直接保留（不摘要）
+    window_size: int = 10
+    # 超过 N 条消息才触发摘要（避免短对话也调 LLM）
+    summary_threshold: int = 12
+    # 摘要最大 token 数
+    summary_max_tokens: int = 500
+
+
 class RuntimeApiSettings(BaseSettings):
     """LangGraph runtime API 配置。
 
@@ -162,6 +179,7 @@ class AppSettings(BaseSettings):
     backend: BackendSettings = Field(default_factory=BackendSettings)
     rag: RagSettings = Field(default_factory=RagSettings)
     agent: AgentRuntimeSettings = Field(default_factory=AgentRuntimeSettings)
+    memory: MemorySettings = Field(default_factory=MemorySettings)
     runtime_api: RuntimeApiSettings = Field(default_factory=RuntimeApiSettings)
 
     model_config = SettingsConfigDict(
