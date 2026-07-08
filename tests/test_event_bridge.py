@@ -214,3 +214,30 @@ async def test_dispatch_subgraph_namespace():
     )
     await bridge.dispatch(event)
     bridge.thinking_panel.update_trace.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# values 事件测试
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_dispatch_values_aligns_messages():
+    """values 事件中的 messages 被渲染到 ChatLog。"""
+    bridge = _make_bridge()
+    event = SSEEvent(
+        event_type="values",
+        data={
+            "messages": [
+                {"type": "human", "content": "你好"},
+                {"type": "ai", "content": "你好！"},
+            ]
+        },
+    )
+    await bridge.dispatch(event)
+    # render_history 被调用
+    bridge.chat_log.render_history.assert_called_once()
+    args = bridge.chat_log.render_history.call_args[0][0]
+    assert len(args) == 2
+    assert args[0]["role"] == "user"
+    assert args[1]["role"] == "ai"

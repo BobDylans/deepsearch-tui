@@ -172,21 +172,38 @@ class EventBridge:
     async def _handle_values(self, data: dict[str, Any]) -> None:
         """处理 values 事件（完整状态快照）。
 
-        用于最终状态对齐。主要关注：
-        - messages: 完整消息列表
-        - ui: UI 卡片列表
-        - interrupts: 中断状态
+        从 messages 列表做状态对齐：如果 ChatLog 当前行数
+        少于 messages 数量，渲染缺失的历史消息。
+        只在非流式状态做对齐，避免和流式渲染冲突。
         """
-        # values 事件通常在 run 结束时发送
-        # 这里只做日志，实际对齐在 get_state() 时做
-        messages = data.get("messages", [])
-        ui_items = data.get("ui", [])
+        if self.is_interrupted:
+            return
 
-        logger.debug(
-            "values snapshot: %d messages, %d ui items",
-            len(messages) if isinstance(messages, list) else 0,
-            len(ui_items) if isinstance(ui_items, list) else 0,
-        )
+        messages = data.get("messages", [])
+        if not isinstance(messages, list) or not messages:
+            return
+
+        # 转换为统一格式
+        formatted = []
+        for msg in messages:
+            if not isinstance(msg, dict):
+                continue
+            msg_type = msg.get("type", "")
+            if msg_type in ("human", "user"):
+                formatted.append({
+                    "role": "user",
+                    "content": msg.get("content", ""),
+                    "tool_calls": [],
+                })
+            elif msg_type in ("ai", "assistant"):
+                formatted.append({
+                    "role": "ai",
+                    "content": msg.get("content", ""),
+                    "tool_calls": msg.get("tool_calls", []) or [],
+                })
+
+        if formatted:
+            self.chat_log.render_history(formatted)
 
     async def _handle_interrupt(self, data: dict[str, Any]) -> None:
         """处理 interrupt 事件（阻塞式交互）。
