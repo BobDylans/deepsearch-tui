@@ -50,6 +50,11 @@ class ThinkingMiddleware(AgentMiddleware):
         super().__init__()
         self._identity = identity
         self._agent_name = identity.agent_name
+        # Placeholder for Phase 3 reasoning content streaming.
+        # Currently the middleware only emits phase / entry / completed events,
+        # not per-chunk reasoning traces.  The flag is accepted for API
+        # compatibility with family-agent but intentionally does not gate any
+        # events in this simplified version.
         self._reasoning_trace_enabled = reasoning_trace_enabled
         self._current_phase: str = ThinkingPhaseId.UNDERSTANDING_QUERY.value
 
@@ -67,17 +72,29 @@ class ThinkingMiddleware(AgentMiddleware):
         *,
         runtime: Any | None = None,
     ) -> None:
-        """fail-open 发 thinking 事件。"""
-        emit_thinking_event(
-            event_name,
-            payload=payload,
-            runtime=runtime,
-            tags=[self._agent_name],
-            subject=self._identity,
-            subject_overrides=self._subject_overrides(),
-            business={"scene": "deepsearch"},
-            writer=get_root_stream_writer(),
-        )
+        """fail-open 发 thinking 事件。
+
+        Middleware must never crash the agent, so all exceptions from the
+        event pipeline are caught and logged as warnings.
+        """
+        try:
+            emit_thinking_event(
+                event_name,
+                payload=payload,
+                runtime=runtime,
+                tags=[self._agent_name],
+                subject=self._identity,
+                subject_overrides=self._subject_overrides(),
+                business={"scene": "deepsearch"},
+                writer=get_root_stream_writer(),
+            )
+        except Exception:
+            logger.warning(
+                "thinking_emit_failed",
+                event_name=event_name,
+                agent_name=self._agent_name,
+                exc_info=True,
+            )
 
     async def abefore_agent(self, state: Any, runtime: Any) -> dict[str, Any] | None:
         """agent 启动：激活 UNDERSTANDING_QUERY 阶段。"""
