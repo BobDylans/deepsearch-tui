@@ -176,6 +176,37 @@ class ChatLog(RichLog):
             self.write("")  # 空行分隔
             self._current_ai_text = ""
 
+    def render_history(self, messages: list[dict[str, Any]]) -> None:
+        """批量渲染历史消息（会话恢复时调用）。
+
+        遍历消息列表，按类型渲染到 ChatLog。
+        AI 消息中的 tool_calls 也会渲染为工具调用摘要。
+
+        Args:
+            messages: [{"role": "user"|"ai", "content": str, "tool_calls": list}, ...]
+        """
+        if not messages:
+            return
+
+        self.render_system(f"恢复历史会话（{len(messages)} 条消息）\n")
+
+        for msg in messages:
+            role = msg.get("role", "")
+            content = msg.get("content", "")
+            tool_calls = msg.get("tool_calls", []) or []
+
+            if role == "user":
+                self.render_user_message(content)
+            elif role == "ai":
+                # 先渲染 tool_calls（如果有）
+                for tc in tool_calls:
+                    tc_name = tc.get("name", "unknown") if isinstance(tc, dict) else str(tc)
+                    self.render_tool_call(tc_name, {})
+                # 再渲染 AI 文本回复
+                if content:
+                    self.render_ai_complete(content)
+            # 忽略其他角色
+
     def clear_conversation(self) -> None:
         """清空对话区。"""
         self.clear()
