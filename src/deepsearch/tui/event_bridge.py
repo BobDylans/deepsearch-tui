@@ -2,13 +2,13 @@
 
 这个模块负责将 SSE 事件解析后路由到对应的 TUI Widget。
 
-事件分发规则（参考 SSE 对接文档）::
+事件分发规则（参考 SSE 对接文档 + family-agent envelope）::
 
     messages/partial  → ChatLog.render_ai_chunk()    # 流式 AI 回复
     messages/complete → ChatLog.render_ai_complete()  # 完整 AI 回复
-    custom (thinking_trace) → ThinkingPanel.update_trace()
+    custom (thinking envelope) → ThinkingPanel.update_trace()
     custom (retrieval_result) → SourcePanel.render_results()
-    custom (tool_call) → ChatLog.render_tool_call()
+    custom (telemetry) → debug log
     values → 内部状态对齐
     interrupt → ChatLog.render_interrupt() + 设置中断模式
     error → ChatLog.render_error()
@@ -142,34 +142,32 @@ class EventBridge:
                 self.chat_log.render_ai_complete(content)
 
     async def _handle_custom(self, data: dict[str, Any]) -> None:
-        """处理 custom 事件（UI 卡片 / analytics / thinking_trace）。
+        """处理 custom 事件（thinking / retrieval_result / telemetry）。
 
-        custom 事件可能包含多种类型：
-        - type="ui", name="thinking_trace" → 思维轨迹
-        - type="custom", name="retrieval_result" → 检索结果
-        - type="analytics" → 分析事件
+        family-agent envelope 格式：
+        - thinking: {type: "thinking", event_name: "thinking.phase_started", payload: {...}}
+        - retrieval_result: {type: "custom", name: "retrieval_result", data: {...}}
+        - telemetry: {type: "telemetry", event_name: "model.before", ...}
         """
         event_type = data.get("type", "")
-        event_name = data.get("name", "")
 
-        if event_type == "ui" and event_name == "thinking_trace":
-            # 思维轨迹
+        if event_type == "thinking":
+            # thinking 事件 → ThinkingPanel
             self.thinking_panel.update_trace(data)
 
-        elif event_name == "retrieval_result":
-            # 检索结果
-            payload = data.get("data", data)
+        elif event_type == "custom" and data.get("name") == "retrieval_result":
+            # retrieval_result 事件 → SourcePanel
+            payload = data.get("data", {})
             query = payload.get("query", "")
             results = payload.get("results", [])
             self.source_panel.render_results(query, results)
 
-        elif event_type == "analytics":
-            # analytics 事件，调试日志
-            logger.debug("analytics: %s", data)
+        elif event_type == "telemetry":
+            # telemetry 事件，调试日志
+            logger.debug("telemetry: %s", data.get("event_name", ""))
 
         else:
-            # 其他 custom 事件
-            logger.debug("custom event: type=%s name=%s", event_type, event_name)
+            logger.debug("custom event: type=%s", event_type)
 
     async def _handle_values(self, data: dict[str, Any]) -> None:
         """处理 values 事件（完整状态快照）。
