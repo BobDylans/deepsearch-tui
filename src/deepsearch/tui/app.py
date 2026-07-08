@@ -31,7 +31,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.theme import Theme
-from textual.widgets import Footer, Header, TabbedContent, TabPane, Static
+from textual.widgets import Footer, Header, RichLog, TabbedContent, TabPane, Static
 from textual.worker import Worker
 
 from deepsearch.tui.client import DeepSearchClient
@@ -63,29 +63,27 @@ class DeepSearchApp(App):
         Binding("ctrl+h", "toggle_sidebar", "侧栏"),
     ]
 
-    # 自定义 One Dark 主题
-    themes = {
-        "deepsearch-dark": Theme(
-            name="deepsearch-dark",
-            primary="#61afef",      # One Dark 蓝
-            secondary="#98c379",    # 绿
-            accent="#e5c07b",       # 黄
-            background="#282c34",   # One Dark 背景
-            surface="#21242c",
-            panel="#1e2128",
-            dark=True,
-        ),
-        "deepsearch-light": Theme(
-            name="deepsearch-light",
-            primary="#4271ae",
-            secondary="#718c00",
-            accent="#c82829",
-            background="#fafafa",
-            surface="#f0f0f0",
-            panel="#e8e8e8",
-            dark=False,
-        ),
-    }
+    # 自定义 One Dark 主题（在 on_mount 中注册）
+    _DARK_THEME = Theme(
+        name="deepsearch-dark",
+        primary="#61afef",      # One Dark 蓝
+        secondary="#98c379",    # 绿
+        accent="#e5c07b",       # 黄
+        background="#282c34",   # One Dark 背景
+        surface="#21242c",
+        panel="#1e2128",
+        dark=True,
+    )
+    _LIGHT_THEME = Theme(
+        name="deepsearch-light",
+        primary="#4271ae",
+        secondary="#718c00",
+        accent="#c82829",
+        background="#fafafa",
+        surface="#f0f0f0",
+        panel="#e8e8e8",
+        dark=False,
+    )
 
     def __init__(self, base_url: str = "http://127.0.0.1:8123"):
         super().__init__()
@@ -130,7 +128,9 @@ class DeepSearchApp(App):
 
     async def on_mount(self) -> None:
         """挂载时初始化。"""
-        # 设置主题
+        # 注册自定义主题并激活
+        self.register_theme(self._DARK_THEME)
+        self.register_theme(self._LIGHT_THEME)
         self.theme = "deepsearch-dark"
 
         # 获取 widget 引用，创建 EventBridge

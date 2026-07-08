@@ -13,7 +13,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from structlog.stdlib import get_logger
+
 from deepsearch.config import AppSettings
+
+logger = get_logger(__name__)
 
 
 def create_embedding(settings: AppSettings) -> Any:
@@ -59,22 +63,28 @@ def _create_openai_embedding(settings: AppSettings):
 
 
 def _create_local_embedding(settings: AppSettings):
-    """创建本地 HuggingFace embedding 模型。
+    """创建本地 embedding 模型。
 
-    需要 optional dependency: sentence-transformers
-    安装: uv sync --extra local-embedding
+    优先使用 sentence-transformers（PyTorch 后端，精度更好）。
+    若未安装，降级到 ChromaDB 自带的 DefaultEmbeddingFunction（ONNX MiniLM，384 维）。
+    两者维度一致，切换不影响已有数据。
     """
     try:
         from langchain_huggingface import HuggingFaceEmbeddings
-    except ImportError:
-        raise ImportError(
-            "本地 embedding 需要 sentence-transformers。\n"
-            "安装: uv sync --extra local-embedding"
-        )
 
-    return HuggingFaceEmbeddings(
-        model_name=settings.rag.embedding_model,
-        # CPU 推理，避免 GPU 内存占用
-        model_kwargs={"device": "cpu"},
-        encode_kwargs={"normalize_embeddings": True},
-    )
+        return HuggingFaceEmbeddings(
+            model_name=settings.rag.embedding_model,
+            # CPU 推理，避免 GPU 内存占用
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+    except ImportError:
+        # sentence-transformers 未安装，降级到 ChromaDB 自带 ONNX embedding
+        import chromadb.utils.embedding_functions as ef
+
+        logger = get_logger(__name__)
+        logger.warning(
+            "embedding_fallback_to_default",
+            reason="sentence-transformers not installed, using ChromaDB DefaultEmbeddingFunction (ONNX MiniLM)",
+        )
+        return ef.DefaultEmbeddingFunction()

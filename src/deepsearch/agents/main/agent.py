@@ -68,12 +68,12 @@ def build_conversation_agent(settings: AppSettings | None = None) -> AgentType:
         tool_count=len(tools),
     )
 
-    # Phase 2: 无 middleware，直接 create_agent
+    # Phase 2: 最小 middleware（仅 dynamic_prompt），Phase 3 会加完整链
     # Phase 3 会加: AnalyticsMiddleware / OutputLoggingMiddleware / ThinkingMiddleware
     return create_agent(
         model=model,
         tools=tools,
-        system_prompt=None,  # 由 dynamic_prompt 注入
+        middleware=[conversation_prompt],  # 动态 system prompt 注入
         state_schema=DeepSearchStateSchema,
         name=MAIN_AGENT_SPEC.agent_name,
     )

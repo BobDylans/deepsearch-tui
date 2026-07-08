@@ -87,7 +87,10 @@ class DeepSearchClient:
             return self.thread_id
 
         client = await self._get_client()
-        resp = await client.post(f"{self.base_url}/threads")
+        resp = await client.post(
+            f"{self.base_url}/threads",
+            json={},  # 空元数据，API 要求 JSON body
+        )
         resp.raise_for_status()
         self.thread_id = resp.json()["thread_id"]
         logger.info("created thread: %s", self.thread_id)

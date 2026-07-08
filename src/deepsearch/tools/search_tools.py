@@ -188,7 +188,10 @@ async def read_document(
         return f"错误: 文件过大（>1MB），请用 fulltext_search 搜索特定内容。"
 
     try:
-        content = path.read_text(encoding="utf-8", errors="ignore")
+        # 用 to_thread 包装同步文件 I/O，避免阻塞事件循环
+        content = await asyncio.to_thread(
+            lambda: path.read_text(encoding="utf-8", errors="ignore")
+        )
     except Exception as e:
         return f"错误: 读取文件失败: {e}"
 
@@ -205,7 +208,8 @@ async def list_collections() -> str:
     返回每个知识库的名称和文档数量。
     """
     service = _get_retrieval_service()
-    collections = service.list_collections()
+    # ChromaDB 的 list_collections 是同步 API，用 to_thread 避免阻塞事件循环
+    collections = await asyncio.to_thread(service.list_collections)
 
     if not collections:
         return "当前没有知识库。使用 'deepsearch index <path> <collection>' 创建知识库。"

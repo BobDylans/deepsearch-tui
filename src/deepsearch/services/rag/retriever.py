@@ -8,6 +8,7 @@ from __future__ import annotations
 - 结果格式化（prompt 注入格式）
 """
 
+import asyncio
 from typing import Any
 
 from structlog.stdlib import get_logger
@@ -61,7 +62,10 @@ class RetrievalService:
             results = await self._rag.search_multi(collections, query, k, where)
         else:
             # 未指定：搜索所有 collection
-            all_collections = [c["name"] for c in self._rag.list_collections()]
+            # list_collections 是同步 API，用 to_thread 包装
+            all_collections = await asyncio.to_thread(
+                lambda: [c["name"] for c in self._rag.list_collections()]
+            )
             if not all_collections:
                 logger.warning("retrieval_no_collections")
                 return []
