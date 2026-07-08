@@ -18,6 +18,10 @@ from deepsearch.agents.main.prompt import build_prompt_text
 from deepsearch.agents.main.tools import build_conversation_tools
 from deepsearch.config import AppSettings, load_settings
 from deepsearch.llm import create_main_model
+from deepsearch.middleware.analytics import AnalyticsMiddleware
+from deepsearch.middleware.event_identity import AgentRole, EventIdentity
+from deepsearch.middleware.output_logging import OutputLoggingMiddleware
+from deepsearch.middleware.thinking_trace.thinking import ThinkingMiddleware
 from deepsearch.types import AgentType
 from deepsearch.utils.state import DeepSearchStateSchema
 
@@ -68,12 +72,29 @@ def build_conversation_agent(settings: AppSettings | None = None) -> AgentType:
         tool_count=len(tools),
     )
 
-    # Phase 2: 最小 middleware（仅 dynamic_prompt），Phase 3 会加完整链
-    # Phase 3 会加: AnalyticsMiddleware / OutputLoggingMiddleware / ThinkingMiddleware
+    # middleware 链（顺序重要：prompt → analytics → logging → thinking）
+    identity = EventIdentity(
+        agent_role=AgentRole.MAIN,
+        agent_spec=MAIN_AGENT_SPEC,
+    )
+
+    middleware = [
+        conversation_prompt,                    # @dynamic_prompt
+        AnalyticsMiddleware(identity=identity),
+        OutputLoggingMiddleware(
+            identity=identity,
+            log_system_prompt_debug=settings.agent.log_system_prompt_debug,
+        ),
+        ThinkingMiddleware(
+            identity=identity,
+            reasoning_trace_enabled=settings.agent.thinking_reasoning_trace_enabled,
+        ),
+    ]
+
     return create_agent(
         model=model,
         tools=tools,
-        middleware=[conversation_prompt],  # 动态 system prompt 注入
+        middleware=middleware,
         state_schema=DeepSearchStateSchema,
         name=MAIN_AGENT_SPEC.agent_name,
     )

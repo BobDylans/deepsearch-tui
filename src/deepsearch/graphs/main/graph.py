@@ -19,6 +19,7 @@ from structlog.stdlib import get_logger
 
 from deepsearch.agents.main import build_conversation_agent
 from deepsearch.config import AppSettings, load_settings
+from deepsearch.runtime.stream_writer import set_root_stream_writer, reset_root_stream_writer
 from deepsearch.utils.state import DeepSearchState, DeepSearchStateSchema
 
 logger = get_logger(__name__)
@@ -57,6 +58,18 @@ def build_deepsearch_graph(settings: AppSettings | None = None):
             has_rag_context=bool(state.get("rag_context_text")),
         )
 
+        # 设置 root stream writer，让 middleware 的 custom 事件能冒泡到 SSE
+        writer_token = None
+        if config and "configurable" in config:
+            try:
+                from langgraph.config import get_stream_writer
+
+                root_writer = get_stream_writer()
+                if root_writer is not None:
+                    writer_token = set_root_stream_writer(root_writer)
+            except Exception:
+                pass
+
         try:
             # subgraphs=True 让 custom events（thinking trace 等）能冒泡到 SSE 流
             result = await agent.ainvoke(state, config=config, subgraphs=True)
@@ -69,6 +82,9 @@ def build_deepsearch_graph(settings: AppSettings | None = None):
                     AIMessage(content=f"抱歉，处理时出现错误: {e}")
                 ]
             }
+        finally:
+            if writer_token is not None:
+                reset_root_stream_writer(writer_token)
 
         # 完整透传 agent 结果，不截断
         # 原因：agent 内部可能写了 ui / rag_documents 等运行时字段，
