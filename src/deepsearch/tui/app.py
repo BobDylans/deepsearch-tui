@@ -36,6 +36,7 @@ from textual.worker import Worker
 
 from deepsearch.tui.client import DeepSearchClient
 from deepsearch.tui.event_bridge import EventBridge
+from deepsearch.tui.session_store import SessionStore
 from deepsearch.tui.widgets.chat_log import ChatLog
 from deepsearch.tui.widgets.input_area import ChatInput
 from deepsearch.tui.widgets.source_panel import SourcePanel
@@ -93,6 +94,9 @@ class DeepSearchApp(App):
         self.current_worker: Worker | None = None
         self._sidebar_visible: bool = True
 
+        # 会话持久化
+        self.session_store = SessionStore.load()
+
     def compose(self) -> ComposeResult:
         """构建 UI 布局。"""
         yield Header()
@@ -147,6 +151,9 @@ class DeepSearchApp(App):
         # 检查 API server 连通性
         await self._check_server_health()
 
+        # 恢复上次会话
+        await self._restore_last_session()
+
         # 聚焦输入框
         self.query_one(ChatInput).focus()
 
@@ -166,6 +173,38 @@ class DeepSearchApp(App):
                 f"无法连接到 API server ({self.client.base_url})\n"
                 "请先启动 LangGraph server: uv run python -m deepsearch.cli.lang_dev dev --port 8123 --no-browser"
             )
+
+    async def _restore_last_session(self) -> None:
+        """恢复上次活跃会话的历史消息。"""
+        active_thread_id = self.session_store.get_active()
+        if not active_thread_id:
+            return
+
+        # 检查 server 是否可用
+        healthy = await self.client.health_check()
+        if not healthy:
+            return
+
+        # 拉取历史消息
+        try:
+            messages = await self.client.restore_session(active_thread_id)
+        except Exception as e:
+            logger.warning("restore_session_failed", error=str(e))
+            return
+
+        if not messages:
+            return
+
+        # 设置当前 thread_id
+        self.client.thread_id = active_thread_id
+
+        # 渲染历史消息
+        chat_log = self.query_one(ChatLog)
+        chat_log.render_history(messages)
+
+        self.query_one("#status-text", Static).update(
+            f"已恢复会话（{len(messages)} 条消息）"
+        )
 
     # === 输入事件处理 ===
 
@@ -248,6 +287,9 @@ class DeepSearchApp(App):
         self.query_one(ThinkingPanel).clear_trace()
         self.query_one(SourcePanel).clear_results()
 
+        # 清除活跃会话标记（新会话在首次发消息时创建）
+        self.session_store.clear_active()
+
         self.query_one("#status-text", Static).update("新会话")
         self.query_one(ChatInput).focus()
 
@@ -315,6 +357,24 @@ class DeepSearchApp(App):
             self.is_streaming = False
             self.query_one("#status-text", Static).update("就绪")
             self.query_one(ChatInput).focus()
+
+            # 更新会话存储
+            self._record_session(user_input)
+
+    def _record_session(self, first_message: str) -> None:
+        """在 _stream_response 完成后记录会话到 SessionStore。"""
+        thread_id = self.client.thread_id
+        if not thread_id:
+            return
+
+        if not self.session_store.get_active():
+            self.session_store.add_session(
+                thread_id,
+                SessionStore.generate_title(first_message),
+            )
+        self.session_store.set_active(thread_id)
+        self.session_store.update_last_active(thread_id)
+        self.session_store.save()
 
     @work(exclusive=True)
     async def _stream_resume(self, resume_value: Any) -> None:

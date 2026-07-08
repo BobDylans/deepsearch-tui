@@ -107,6 +107,10 @@ class SessionStore:
         """返回活跃 thread_id。"""
         return self._active_thread_id
 
+    def clear_active(self) -> None:
+        """清除活跃会话标记。"""
+        self._active_thread_id = None
+
     @staticmethod
     def generate_title(first_message: str) -> str:
         """从首条消息截取前 20 字符作为标题。"""
