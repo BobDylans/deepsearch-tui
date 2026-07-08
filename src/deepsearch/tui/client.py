@@ -201,6 +201,55 @@ class DeepSearchClient:
         resp.raise_for_status()
         return resp.json()
 
+    async def restore_session(self, thread_id: str) -> list[dict[str, Any]]:
+        """恢复历史会话消息。
+
+        从 LangGraph API 拉取 thread 的完整 state，
+        提取 messages 列表并格式化为统一结构。
+
+        Args:
+            thread_id: 要恢复的 thread ID
+
+        Returns:
+            [{"role": "user"|"ai", "content": str, "tool_calls": list}, ...]
+            失败时返回空列表（fail-open）。
+        """
+        old_thread_id = self.thread_id
+        self.thread_id = thread_id
+        try:
+            state = await self.get_state()
+        except Exception as e:
+            logger.warning("restore_session_failed: %s", e)
+            return []
+        finally:
+            self.thread_id = old_thread_id
+
+        values = state.get("values", {}) if isinstance(state, dict) else {}
+        raw_messages = values.get("messages", [])
+        if not isinstance(raw_messages, list):
+            return []
+
+        result = []
+        for msg in raw_messages:
+            if not isinstance(msg, dict):
+                continue
+            msg_type = msg.get("type", "")
+            if msg_type in ("human", "user"):
+                result.append({
+                    "role": "user",
+                    "content": msg.get("content", ""),
+                    "tool_calls": [],
+                })
+            elif msg_type in ("ai", "assistant"):
+                result.append({
+                    "role": "ai",
+                    "content": msg.get("content", ""),
+                    "tool_calls": msg.get("tool_calls", []) or [],
+                })
+            # 忽略 tool/system 类型消息（不渲染到 ChatLog）
+
+        return result
+
     async def health_check(self) -> bool:
         """检查 API server 是否可达。"""
         try:
