@@ -22,6 +22,8 @@ dependencies = [
     "python-dotenv>=1.2",
     # RAG 引擎
     "chromadb>=0.6",
+    "langchain-text-splitters>=0.3",
+    "langchain-community>=0.3",
     # TUI 框架
     "textual>=0.86",
 ]
@@ -39,6 +41,7 @@ local-embedding = [
 [project.scripts]
 deepsearch-tui = "deepsearch.cli.tui:main"
 deepsearch-langc = "deepsearch.cli.lang_dev:main"
+deepsearch-index = "deepsearch.cli.index:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

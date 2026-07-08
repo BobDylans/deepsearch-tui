@@ -87,6 +87,8 @@ class BackendSettings(BaseSettings):
     - `composite`: 按路径路由到不同 backend。
     """
 
+    model_config = SettingsConfigDict(extra="ignore")
+
     type: Literal["store", "state", "filesystem", "composite"] = "filesystem"
     filesystem_root: str = "./data"
     virtual_mode: bool = True
@@ -102,6 +104,8 @@ class RagSettings(BaseSettings):
     ChromaDB 向量数据库 + embedding 模型配置。
     """
 
+    model_config = SettingsConfigDict(extra="ignore")
+
     # ChromaDB 持久化目录
     persist_dir: str = "./data/chromadb"
     # 默认检索结果数
@@ -109,14 +113,17 @@ class RagSettings(BaseSettings):
     # 默认相似度度量
     distance_metric: Literal["cosine", "l2", "ip"] = "cosine"
     # Embedding 模型配置
-    embedding_provider: Literal["openai", "local"] = "openai"
-    embedding_model: str = "text-embedding-3-small"
+    # 默认用本地 HuggingFace 模型，避免依赖外部 API
+    embedding_provider: Literal["openai", "local"] = "local"
+    embedding_model: str = "all-MiniLM-L6-v2"
     embedding_base_url: str = ""
     embedding_api_key: str = ""
 
 
 class AgentRuntimeSettings(BaseSettings):
     """Agent 行为层配置。"""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     # 默认 system prompt（实际由 dynamic_prompt 动态注入，这里只是兜底）
     system_prompt: str = (
