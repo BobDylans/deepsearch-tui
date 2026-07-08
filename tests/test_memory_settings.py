@@ -14,6 +14,8 @@ def test_memory_settings_defaults():
 
 def test_state_has_conversation_summary():
     """DeepSearchState 有 conversation_summary 字段。"""
-    state = DeepSearchState()
-    assert hasattr(state, "conversation_summary")
-    assert state.conversation_summary == ""
+    # TypedDict 用 annotations 声明字段，不支持无参构造
+    # 验证字段存在于 annotations
+    from typing import get_type_hints
+    hints = get_type_hints(DeepSearchState, include_extras=True)
+    assert "conversation_summary" in hints
