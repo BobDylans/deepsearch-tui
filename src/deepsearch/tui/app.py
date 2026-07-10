@@ -166,7 +166,8 @@ class DeepSearchApp(App):
         if healthy:
             status_text.update(f"✅ 已连接 {self.client.base_url}")
             self.query_one(ChatLog).render_system(
-                f"已连接到 {self.client.base_url}\n输入问题开始对话。\n"
+                f"已连接到 {self.client.base_url}\n"
+                "输入问题开始对话，或输入 /help 查看命令。\n"
             )
         else:
             status_text.update(f"❌ 无法连接 {self.client.base_url}")

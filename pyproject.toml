@@ -37,6 +37,9 @@ dev = [
 local-embedding = [
     "sentence-transformers>=4.0",
 ]
+pdf = [
+    "pypdf>=4.0",
+]
 
 [project.scripts]
 deepsearch-tui = "deepsearch.cli.tui:main"
