@@ -41,6 +41,7 @@ from deepsearch.tui.widgets.chat_log import ChatLog
 from deepsearch.tui.widgets.input_area import ChatInput
 from deepsearch.tui.widgets.source_panel import SourcePanel
 from deepsearch.tui.widgets.thinking_panel import ThinkingPanel
+from deepsearch.tui.commands import handle_command
 
 logger = logging.getLogger(__name__)
 
@@ -208,11 +209,21 @@ class DeepSearchApp(App):
 
     # === 输入事件处理 ===
 
-    def on_chat_input_submitted(self, event: ChatInput.Submitted) -> None:
+    async def on_chat_input_submitted(self, event: ChatInput.Submitted) -> None:
         """处理输入框发送事件。"""
         text = event.text.strip()
         if not text or self.is_streaming:
             return
+
+        # 斜杠命令拦截
+        if text.startswith("/"):
+            handled = await handle_command(text, self)
+            if handled:
+                # 清空输入框
+                input_widget = self.query_one(ChatInput)
+                input_widget.text = ""
+                input_widget.cursor_location = (0, 0)
+                return
 
         # 如果处于 interrupt 状态，走 resume 而非新消息
         if self.event_bridge and self.event_bridge.is_interrupted:
